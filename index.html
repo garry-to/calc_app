@@ -1,0 +1,1718 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no" />
+  <meta name="theme-color" content="#000000" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="電卓" />
+  <title>電卓</title>
+  <style>
+    :root {
+      --bg: #000000;
+      --surface: #121214;
+      --surface-elevated: #1c1c1e;
+      --border: rgba(255, 255, 255, 0.09);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --text: #ffffff;
+      --text-secondary: #a1a1a6;
+      --text-muted: #6e6e73;
+
+      --key-num-bg: #2e2e30;
+      --key-num-bg-active: #525256;
+      --key-fn-bg: #5c5c60;
+      --key-fn-bg-active: #848489;
+      --key-op-bg: #ff9f0a;
+      --key-op-bg-active: #ffb84d;
+      --key-x-accent: #ffd080;
+      --error-color: #ff6961;
+
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-right: env(safe-area-inset-right, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-left: env(safe-area-inset-left, 0px);
+
+      --topbar-h: 52px;
+      --key-gap: 10px;
+      --pad-x: 14px;
+      --pad-bottom: 14px;
+      --hinge-gap: 0px;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Hiragino Sans", "Noto Sans JP", sans-serif;
+      overflow: hidden;
+      overscroll-behavior: none;
+      touch-action: manipulation;
+    }
+
+    /* App Shell */
+    .app {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100dvh;
+      padding-top: var(--safe-top);
+      padding-right: var(--safe-right);
+      padding-bottom: var(--safe-bottom);
+      padding-left: var(--safe-left);
+      background: var(--bg);
+    }
+
+    /* Top Bar (minimal, iOS Calculator circular buttons) */
+    .topbar {
+      flex: 0 0 var(--topbar-h);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px var(--pad-x);
+      gap: 8px;
+      z-index: 20;
+    }
+
+    .topbar-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .icon-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 9999px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(255, 255, 255, 0.11);
+      color: var(--text);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.15s ease, transform 0.1s ease, border-color 0.15s ease;
+      padding: 0;
+      flex-shrink: 0;
+    }
+
+    .icon-btn:hover {
+      background: rgba(255, 255, 255, 0.18);
+    }
+
+    .icon-btn:active {
+      transform: scale(0.93);
+      background: rgba(255, 255, 255, 0.24);
+    }
+
+    .icon-btn.is-active {
+      background: rgba(255, 159, 10, 0.22);
+      border-color: rgba(255, 159, 10, 0.55);
+      color: var(--key-op-bg);
+    }
+
+    .icon-btn svg {
+      width: 20px;
+      height: 20px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .mode-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 32px;
+      padding: 0 12px;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      font-size: 12px;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .mode-pill .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--key-op-bg);
+    }
+
+    /* Main Workspace */
+    .workspace {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* Calculator Pane */
+    .calc-pane {
+      flex: 1 1 auto;
+      min-height: 0;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      padding: 0 var(--pad-x) var(--pad-bottom);
+      background: var(--bg);
+    }
+
+    /* Display Area */
+    .display {
+      flex: 1 1 auto;
+      min-height: 82px;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      align-items: flex-end;
+      padding: 8px 6px 14px;
+      gap: 4px;
+      overflow: hidden;
+    }
+
+    .expr-wrap {
+      width: 100%;
+      overflow-x: auto;
+      overflow-y: hidden;
+      text-align: right;
+      scrollbar-width: none;
+    }
+
+    .expr-wrap::-webkit-scrollbar {
+      display: none;
+    }
+
+    .expr-text {
+      display: inline-block;
+      font-size: clamp(32px, 8.5vw, 58px);
+      font-weight: 300;
+      line-height: 1.12;
+      letter-spacing: -0.02em;
+      color: var(--text);
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+      transition: font-size 0.12s ease;
+    }
+
+    .expr-text.is-placeholder {
+      color: var(--text);
+    }
+
+    .expr-text.is-long {
+      font-size: clamp(24px, 5.6vw, 40px);
+    }
+
+    .expr-text.is-very-long {
+      font-size: clamp(19px, 4.2vw, 30px);
+    }
+
+    .result-row {
+      width: 100%;
+      min-height: 28px;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .result-text {
+      font-size: clamp(16px, 3.6vw, 24px);
+      font-weight: 400;
+      color: var(--text-secondary);
+      text-align: right;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .result-text.is-solution {
+      color: var(--key-op-bg);
+      font-weight: 500;
+    }
+
+    .result-text.is-error {
+      color: var(--error-color);
+      font-size: 14px;
+    }
+
+    .copy-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      border-radius: 9999px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-secondary);
+      cursor: pointer;
+      flex-shrink: 0;
+      padding: 0;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .copy-btn:hover {
+      background: rgba(255, 255, 255, 0.16);
+      color: var(--text);
+    }
+
+    .copy-btn[hidden] {
+      display: none;
+    }
+
+    .copy-btn svg {
+      width: 14px;
+      height: 14px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.9;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    /* Keypad Grid: 4 cols x 6 rows */
+    .keypad {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-rows: repeat(6, minmax(0, 1fr));
+      gap: var(--key-gap);
+      width: 100%;
+      flex: 0 0 auto;
+      height: min(64dvh, 456px);
+    }
+
+    .key {
+      position: relative;
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      border-radius: 9999px;
+      background: var(--key-num-bg);
+      color: var(--text);
+      font-family: inherit;
+      font-size: clamp(20px, 4.6vw, 28px);
+      font-weight: 400;
+      line-height: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09);
+      transition: background 0.1s ease, transform 0.08s ease;
+      padding: 0;
+      min-height: 44px;
+      touch-action: manipulation;
+    }
+
+    .key:active,
+    .key.is-pressed {
+      transform: scale(0.95);
+      background: var(--key-num-bg-active);
+    }
+
+    .key.is-fn {
+      background: var(--key-fn-bg);
+      border-color: rgba(255, 255, 255, 0.11);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+      font-size: clamp(18px, 4.2vw, 24px);
+    }
+
+    .key.is-fn:active,
+    .key.is-fn.is-pressed {
+      background: var(--key-fn-bg-active);
+    }
+
+    .key.is-op {
+      background: var(--key-op-bg);
+      border-color: rgba(255, 255, 255, 0.14);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24);
+      font-size: clamp(24px, 5.2vw, 32px);
+      font-weight: 400;
+    }
+
+    .key.is-op:active,
+    .key.is-op.is-pressed {
+      background: var(--key-op-bg-active);
+    }
+
+    .key.is-eq {
+      grid-column: span 2;
+      background: var(--key-op-bg);
+      border-color: rgba(255, 255, 255, 0.14);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24);
+      font-size: clamp(24px, 5.2vw, 32px);
+      font-weight: 500;
+    }
+
+    .key.is-eq:active,
+    .key.is-eq.is-pressed {
+      background: var(--key-op-bg-active);
+    }
+
+    .key.is-x {
+      background: var(--key-fn-bg);
+      color: var(--key-x-accent);
+      font-style: italic;
+      font-weight: 500;
+      font-family: "Times New Roman", "Georgia", serif;
+      font-size: clamp(22px, 5vw, 30px);
+    }
+
+    .key.is-x:active,
+    .key.is-x.is-pressed {
+      background: var(--key-fn-bg-active);
+    }
+
+    .key svg {
+      width: 24px;
+      height: 24px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.9;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    /* History Pane */
+    .history-pane {
+      display: none;
+      flex-direction: column;
+      min-height: 0;
+      min-width: 0;
+      background: var(--surface);
+      border-color: var(--border);
+    }
+
+    .history-header {
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px 10px;
+      border-bottom: 1px solid var(--border);
+      gap: 8px;
+    }
+
+    .history-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .history-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text);
+      margin: 0;
+    }
+
+    .history-count {
+      font-size: 12px;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .history-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .text-btn {
+      border: none;
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 500;
+      padding: 6px 10px;
+      border-radius: 9999px;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .text-btn:hover {
+      background: rgba(255, 255, 255, 0.15);
+      color: var(--text);
+    }
+
+    .text-btn.is-danger:hover {
+      background: rgba(255, 105, 97, 0.2);
+      color: var(--error-color);
+    }
+
+    .text-btn:disabled {
+      opacity: 0.35;
+      pointer-events: none;
+    }
+
+    .history-list {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+    }
+
+    .history-empty {
+      flex: 1 1 auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px 16px;
+      color: var(--text-muted);
+      gap: 10px;
+    }
+
+    .history-empty-title {
+      font-size: 14px;
+      color: var(--text-secondary);
+      font-weight: 500;
+    }
+
+    .history-empty-tips {
+      font-size: 12px;
+      line-height: 1.65;
+      color: var(--text-muted);
+      max-width: 280px;
+    }
+
+    .history-empty-tips code {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--key-x-accent);
+      padding: 1px 5px;
+      border-radius: 5px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+    }
+
+    .history-item {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 10px 12px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.045);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      transition: background 0.14s ease, border-color 0.14s ease;
+    }
+
+    .history-item:hover {
+      background: rgba(255, 255, 255, 0.08);
+      border-color: rgba(255, 255, 255, 0.12);
+    }
+
+    .history-item-main {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 2px;
+      background: none;
+      border: none;
+      padding: 0;
+      width: 100%;
+      cursor: pointer;
+      text-align: right;
+      font-family: inherit;
+    }
+
+    .history-item-expr {
+      font-size: 13px;
+      color: var(--text-secondary);
+      word-break: break-all;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .history-item-res {
+      font-size: 20px;
+      font-weight: 500;
+      color: var(--text);
+      word-break: break-all;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .history-item-res.is-solution {
+      color: var(--key-op-bg);
+    }
+
+    .history-item-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 2px;
+      padding-top: 6px;
+      border-top: 1px solid rgba(255, 255, 255, 0.05);
+      gap: 6px;
+    }
+
+    .history-item-time {
+      font-size: 11px;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .history-item-btns {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .mini-btn {
+      border: none;
+      background: rgba(255, 255, 255, 0.07);
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 11px;
+      padding: 4px 8px;
+      border-radius: 9999px;
+      cursor: pointer;
+    }
+
+    .mini-btn:hover {
+      background: rgba(255, 255, 255, 0.16);
+      color: var(--text);
+    }
+
+    .mini-btn.is-accent {
+      background: rgba(255, 159, 10, 0.16);
+      color: var(--key-op-bg);
+    }
+
+    .mini-btn.is-accent:hover {
+      background: rgba(255, 159, 10, 0.28);
+    }
+
+    /* Drawer Overlay for Narrow / Split-View / Folded */
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.62);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+      z-index: 40;
+    }
+
+    .app[data-drawer="open"] .drawer-backdrop {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      left: 50%;
+      top: calc(var(--safe-top) + 56px);
+      transform: translateX(-50%) translateY(-8px);
+      background: rgba(44, 44, 46, 0.94);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: var(--text);
+      font-size: 13px;
+      padding: 8px 14px;
+      border-radius: 9999px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.18s ease, transform 0.18s ease;
+      z-index: 60;
+      white-space: nowrap;
+    }
+
+    .toast.is-visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* ============================================================
+       RESPONSIVE LAYOUT MODES
+       ============================================================ */
+
+    /* 1. COMPACT / NARROW / SPLIT VIEW (default):
+       Minimal UI. History is a slide-over drawer only when toggled. */
+    .app[data-layout="compact"] .history-pane {
+      display: flex;
+      position: fixed;
+      top: var(--safe-top);
+      bottom: var(--safe-bottom);
+      left: var(--safe-left);
+      width: min(86vw, 340px);
+      z-index: 50;
+      border-right: 1px solid var(--border-strong);
+      border-radius: 0 20px 20px 0;
+      transform: translateX(-105%);
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+      box-shadow: 12px 0 32px rgba(0, 0, 0, 0.65);
+    }
+
+    .app[data-layout="compact"][data-drawer="open"] .history-pane {
+      transform: translateX(0);
+    }
+
+    .app[data-layout="compact"] #btn-swap {
+      display: none;
+    }
+
+    /* Compact Landscape: low vertical height */
+    .app[data-layout="compact-land"] {
+      --topbar-h: 42px;
+      --key-gap: 7px;
+      --pad-bottom: 10px;
+    }
+
+    .app[data-layout="compact-land"] .display {
+      min-height: 54px;
+      padding: 2px 6px 8px;
+    }
+
+    .app[data-layout="compact-land"] .expr-text {
+      font-size: clamp(24px, 5.5vh, 38px);
+    }
+
+    .app[data-layout="compact-land"] .result-text {
+      font-size: 15px;
+    }
+
+    .app[data-layout="compact-land"] .keypad {
+      height: min(67dvh, 310px);
+    }
+
+    .app[data-layout="compact-land"] .key {
+      min-height: 36px;
+      font-size: clamp(16px, 4vh, 22px);
+    }
+
+    .app[data-layout="compact-land"] .history-pane {
+      display: flex;
+      position: fixed;
+      top: var(--safe-top);
+      bottom: var(--safe-bottom);
+      left: var(--safe-left);
+      width: min(56vw, 340px);
+      z-index: 50;
+      border-right: 1px solid var(--border-strong);
+      border-radius: 0 18px 18px 0;
+      transform: translateX(-105%);
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+      box-shadow: 12px 0 32px rgba(0, 0, 0, 0.65);
+    }
+
+    .app[data-layout="compact-land"][data-drawer="open"] .history-pane {
+      transform: translateX(0);
+    }
+
+    .app[data-layout="compact-land"] #btn-swap {
+      display: none;
+    }
+
+    /* 2. SPLIT LANDSCAPE (Wide Landscape / Dual-Segment / Desktop):
+       2 panes side-by-side: Calculator + History, swappable Left <-> Right */
+    .app[data-layout="split-land"] {
+      --topbar-h: 48px;
+      --key-gap: 10px;
+      --pad-x: 16px;
+      --pad-bottom: 16px;
+    }
+
+    .app[data-layout="split-land"] .workspace {
+      flex-direction: row;
+      gap: var(--hinge-gap);
+    }
+
+    .app[data-layout="split-land"][data-side="right"] .workspace {
+      flex-direction: row-reverse;
+    }
+
+    .app[data-layout="split-land"] .history-pane {
+      display: flex;
+      flex: 0 0 46%;
+      max-width: 480px;
+      border-right: 1px solid var(--border);
+      border-top: 1px solid var(--border);
+      border-radius: 0 16px 0 0;
+    }
+
+    .app[data-layout="split-land"][data-side="right"] .history-pane {
+      border-right: none;
+      border-left: 1px solid var(--border);
+      border-radius: 16px 0 0 0;
+    }
+
+    .app[data-layout="split-land"][data-history-visible="false"] .history-pane {
+      display: none;
+    }
+
+    .app[data-layout="split-land"] .calc-pane {
+      flex: 1 1 54%;
+      padding: 8px 20px 18px;
+    }
+
+    .app[data-layout="split-land"] .keypad {
+      height: min(68dvh, 480px);
+    }
+
+    .app[data-layout="split-land"] #btn-close-drawer {
+      display: none;
+    }
+
+    /* Book mode (Viewport Segments API) — exact hinge separation */
+    @media (horizontal-viewport-segments: 2) {
+      .app[data-layout="split-land"] {
+        --hinge-gap: calc(env(viewport-segment-left 1 0) - env(viewport-segment-right 0 0));
+      }
+      .app[data-layout="split-land"] .history-pane {
+        flex: 0 0 env(viewport-segment-width 0 0);
+        max-width: none;
+        border-radius: 0;
+      }
+      .app[data-layout="split-land"] .calc-pane {
+        flex: 0 0 env(viewport-segment-width 1 0);
+      }
+      .app[data-layout="split-land"][data-side="right"] .history-pane {
+        flex: 0 0 env(viewport-segment-width 1 0);
+      }
+      .app[data-layout="split-land"][data-side="right"] .calc-pane {
+        flex: 0 0 env(viewport-segment-width 0 0);
+      }
+    }
+
+    /* 3. STACKED PORTRAIT (Tall Wide Portrait):
+       History stacked cleanly on top, Calculator below */
+    .app[data-layout="stack-port"] {
+      --topbar-h: 52px;
+      --key-gap: 11px;
+      --pad-x: 18px;
+      --pad-bottom: 18px;
+    }
+
+    .app[data-layout="stack-port"] .workspace {
+      flex-direction: column;
+    }
+
+    .app[data-layout="stack-port"] .history-pane {
+      display: flex;
+      flex: 0 1 31%;
+      min-height: 150px;
+      max-height: 36dvh;
+      margin: 0 var(--pad-x) 8px;
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      overflow: hidden;
+    }
+
+    .app[data-layout="stack-port"][data-history-visible="false"] .history-pane {
+      display: none;
+    }
+
+    .app[data-layout="stack-port"] .calc-pane {
+      flex: 1 1 auto;
+    }
+
+    .app[data-layout="stack-port"] .display {
+      min-height: 76px;
+      padding: 6px 6px 12px;
+    }
+
+    .app[data-layout="stack-port"] .keypad {
+      height: min(50dvh, 470px);
+    }
+
+    .app[data-layout="stack-port"][data-history-visible="false"] .keypad {
+      height: min(64dvh, 520px);
+    }
+
+    .app[data-layout="stack-port"] #btn-swap,
+    .app[data-layout="stack-port"] #btn-close-drawer {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="app" id="app" data-layout="compact" data-side="left" data-drawer="closed" data-history-visible="true">
+    <!-- Top Bar -->
+    <header class="topbar">
+      <div class="topbar-group">
+        <button type="button" class="icon-btn" id="btn-history" aria-label="履歴を表示・非表示" title="履歴">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="3" y="4" width="18" height="16" rx="3"></rect>
+            <line x1="9" y1="4" x2="9" y2="20"></line>
+          </svg>
+        </button>
+        <button type="button" class="icon-btn" id="btn-swap" aria-label="履歴と電卓の左右を入れ替え" title="左右を入れ替え">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <polyline points="7 16 3 12 7 8"></polyline>
+            <line x1="3" y1="12" x2="21" y2="12"></line>
+            <polyline points="17 8 21 12 17 16"></polyline>
+          </svg>
+        </button>
+      </div>
+      <div class="topbar-group">
+        <div class="mode-pill" id="mode-pill" aria-live="polite">
+          <span class="dot"></span>
+          <span id="mode-pill-text">Xと=で方程式</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="workspace">
+      <!-- History Panel (Drawer in compact, Side Pane in landscape, Top Pane in tall portrait) -->
+      <aside class="history-pane" id="history-pane" aria-label="計算履歴">
+        <div class="history-header">
+          <div class="history-title-wrap">
+            <h2 class="history-title">計算履歴</h2>
+            <span class="history-count" id="history-count">0件</span>
+          </div>
+          <div class="history-actions">
+            <button type="button" class="text-btn is-danger" id="btn-clear-history" disabled>全消去</button>
+            <button type="button" class="text-btn" id="btn-close-drawer">閉じる</button>
+          </div>
+        </div>
+        <div class="history-list" id="history-list" role="log" aria-live="polite"></div>
+      </aside>
+
+      <!-- Calculator Panel -->
+      <section class="calc-pane" aria-label="電卓">
+        <div class="display" aria-live="polite">
+          <div class="expr-wrap" id="expr-wrap">
+            <div class="expr-text is-placeholder" id="expr-text">0</div>
+          </div>
+          <div class="result-row">
+            <div class="result-text" id="result-text"></div>
+            <button type="button" class="copy-btn" id="btn-copy" aria-label="結果をコピー" title="結果をコピー" hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="9" y="9" width="13" height="13" rx="2"></rect>
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="keypad" id="keypad" role="group" aria-label="電卓キー"></div>
+      </section>
+    </main>
+
+    <div class="drawer-backdrop" id="drawer-backdrop" aria-hidden="true"></div>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // ---------- Storage Helpers ----------
+      const STORAGE_HISTORY = 'calc_app.history.v1';
+      const STORAGE_PREFS = 'calc_app.prefs.v1';
+      const MAX_HISTORY = 100;
+
+      function loadJSON(key, fallback) {
+        try {
+          const raw = localStorage.getItem(key);
+          if (!raw) return fallback;
+          const parsed = JSON.parse(raw);
+          return parsed ?? fallback;
+        } catch (e) {
+          return fallback;
+        }
+      }
+
+      function saveJSON(key, value) {
+        try {
+          localStorage.setItem(key, JSON.stringify(value));
+        } catch (e) {}
+      }
+
+      // ---------- Expression Parser & Equation Solver ----------
+      function normalize(input) {
+        return String(input || '')
+          .replace(/×/g, '*')
+          .replace(/÷/g, '/')
+          .replace(/[−–ー]/g, '-')
+          .replace(/[xｘＸ]/g, 'X')
+          .replace(/\s+/g, '');
+      }
+
+      function tokenize(src) {
+        const tokens = [];
+        let i = 0;
+        while (i < src.length) {
+          const c = src[i];
+          if (/[0-9.]/.test(c)) {
+            let j = i;
+            while (j < src.length && /[0-9.]/.test(src[j])) j++;
+            const text = src.slice(i, j);
+            if ((text.match(/\./g) || []).length > 1 || text === '.') {
+              throw new Error('数字が正しくありません');
+            }
+            tokens.push({ type: 'num', value: Number(text) });
+            i = j;
+          } else if ('+-*/^()=X'.includes(c)) {
+            tokens.push({ type: c });
+            i += 1;
+          } else {
+            throw new Error('使えない文字が含まれています');
+          }
+        }
+        return tokens;
+      }
+
+      function parse(tokens) {
+        let pos = 0;
+        const peek = () => tokens[pos];
+        const next = () => tokens[pos++];
+
+        function primary() {
+          const t = next();
+          if (!t) throw new Error('incomplete');
+          if (t.type === 'num') return { k: 'num', v: t.value };
+          if (t.type === 'X') return { k: 'x' };
+          if (t.type === '(') {
+            const e = expr();
+            const close = next();
+            if (!close) throw new Error('incomplete');
+            if (close.type !== ')') throw new Error('かっこの対応が正しくありません');
+            return e;
+          }
+          throw new Error('式が正しくありません');
+        }
+
+        function power() {
+          const base = primary();
+          if (peek() && peek().type === '^') {
+            next();
+            return { k: '^', a: base, b: factor() };
+          }
+          return base;
+        }
+
+        function factor() {
+          const t = peek();
+          if (t && (t.type === '+' || t.type === '-')) {
+            next();
+            const f = factor();
+            return t.type === '-' ? { k: 'neg', a: f } : f;
+          }
+          return power();
+        }
+
+        function term() {
+          let left = factor();
+          for (;;) {
+            const t = peek();
+            if (t && (t.type === '*' || t.type === '/')) {
+              next();
+              left = { k: t.type, a: left, b: factor() };
+            } else if (t && (t.type === 'num' || t.type === 'X' || t.type === '(')) {
+              left = { k: '*', a: left, b: factor() };
+            } else {
+              return left;
+            }
+          }
+        }
+
+        function expr() {
+          let left = term();
+          for (;;) {
+            const t = peek();
+            if (t && (t.type === '+' || t.type === '-')) {
+              next();
+              left = { k: t.type, a: left, b: term() };
+            } else {
+              return left;
+            }
+          }
+        }
+
+        const tree = expr();
+        if (pos < tokens.length) {
+          throw new Error(tokens[pos].type === ')' ? 'かっこの対応が正しくありません' : '式が正しくありません');
+        }
+        return tree;
+      }
+
+      function evalTree(n, x) {
+        switch (n.k) {
+          case 'num': return n.v;
+          case 'x': return x;
+          case 'neg': return -evalTree(n.a, x);
+          case '+': return evalTree(n.a, x) + evalTree(n.b, x);
+          case '-': return evalTree(n.a, x) - evalTree(n.b, x);
+          case '*': return evalTree(n.a, x) * evalTree(n.b, x);
+          case '/': return evalTree(n.a, x) / evalTree(n.b, x);
+          case '^': return evalTree(n.a, x) ** evalTree(n.b, x);
+          default: return NaN;
+        }
+      }
+
+      function tidy(v) {
+        if (!Number.isFinite(v)) return v;
+        const r = Number(v.toPrecision(12));
+        return Object.is(r, -0) ? 0 : r;
+      }
+
+      function formatNumber(v) {
+        return tidy(v).toLocaleString('ja-JP', { maximumFractionDigits: 10 });
+      }
+
+      function toPlain(v) {
+        const t = tidy(v);
+        let s = String(t);
+        if (/e/i.test(s)) s = t.toFixed(10).replace(/\.?0+$/, '');
+        return s.replace('-', '−');
+      }
+
+      const SAMPLE_POINTS = (() => {
+        const pts = new Set([0]);
+        const mant = [1, 1.25, 1.6, 2, 2.5, 3.2, 4, 5, 6.3, 8];
+        for (let k = -4; k <= 9; k++) {
+          for (const m of mant) {
+            const v = m * 10 ** k;
+            pts.add(v);
+            pts.add(-v);
+          }
+        }
+        return Array.from(pts).sort((a, b) => a - b);
+      })();
+
+      function solve(f) {
+        const f0 = f(0);
+        const f1 = f(1);
+        const f2 = f(2);
+        const fm = f(-7.3);
+        const scale = Math.max(1, Math.abs(f0), Math.abs(f1), Math.abs(f2), Math.abs(fm));
+        const a = f1 - f0;
+        const near = (p, q) => Math.abs(p - q) <= 1e-9 * scale;
+
+        if ([f0, f1, f2, fm].every(Number.isFinite) && near(f2, f0 + 2 * a) && near(fm, f0 - 7.3 * a)) {
+          if (near(a, 0)) return near(f0, 0) ? { kind: 'any' } : { kind: 'none' };
+          let r = -f0 / a;
+          for (let i = 0; i < 3; i++) {
+            const fr = f(r);
+            if (!Number.isFinite(fr) || fr === 0) break;
+            const nextVal = r - fr / a;
+            if (!Number.isFinite(nextVal)) break;
+            r = nextVal;
+          }
+          return { kind: 'roots', roots: [tidy(r)] };
+        }
+
+        const roots = [];
+        let prevX = null;
+        let prevY = null;
+        for (const x of SAMPLE_POINTS) {
+          const y = f(x);
+          if (!Number.isFinite(y)) {
+            prevX = null;
+            continue;
+          }
+          if (y === 0) {
+            roots.push(x);
+          } else if (prevX !== null && prevY !== 0 && Math.sign(y) !== Math.sign(prevY)) {
+            let lo = prevX;
+            let hi = x;
+            let flo = prevY;
+            for (let i = 0; i < 200; i++) {
+              const mid = (lo + hi) / 2;
+              const fmid = f(mid);
+              if (!Number.isFinite(fmid)) break;
+              if (Math.sign(fmid) === Math.sign(flo)) {
+                lo = mid;
+                flo = fmid;
+              } else {
+                hi = mid;
+              }
+            }
+            const r = (lo + hi) / 2;
+            const fr = f(r);
+            if (Number.isFinite(fr) && Math.abs(fr) < 1e-6 * Math.max(1, Math.abs(prevY), Math.abs(y))) {
+              roots.push(r);
+            }
+          }
+          prevX = x;
+          prevY = y;
+        }
+        const uniq = [];
+        for (const r of roots.map(tidy)) {
+          if (!uniq.some((u) => Math.abs(u - r) <= 1e-9 * Math.max(1, Math.abs(r)))) uniq.push(r);
+        }
+        return uniq.length ? { kind: 'roots', roots: uniq.slice(0, 4) } : { kind: 'notfound' };
+      }
+
+      function notFiniteMessage(v) {
+        if (Number.isNaN(v)) return '計算できない式です（負の数の小数乗など）';
+        return '0で割っているか、値が大きすぎます';
+      }
+
+      function calculate(input) {
+        const src = normalize(input);
+        if (!src) return { kind: 'empty' };
+        const hasX = src.includes('X');
+        const eqCount = (src.match(/=/g) || []).length;
+        if (eqCount > 1) return { kind: 'error', text: '「=」は1つだけ使えます' };
+        try {
+          if (eqCount === 0) {
+            if (hasX) return { kind: 'incomplete', text: 'Xを使うときは「=」で式をつくってください' };
+            const v = evalTree(parse(tokenize(src)), 0);
+            if (!Number.isFinite(v)) return { kind: 'error', text: notFiniteMessage(v) };
+            return { kind: 'value', value: tidy(v), text: formatNumber(v) };
+          }
+          const [lhs, rhs] = src.split('=');
+          if (!lhs || !rhs) return { kind: 'incomplete' };
+          const left = parse(tokenize(lhs));
+          const right = parse(tokenize(rhs));
+          if (!hasX) {
+            const l = evalTree(left, 0);
+            const r = evalTree(right, 0);
+            if (!Number.isFinite(l) || !Number.isFinite(r)) {
+              return { kind: 'error', text: notFiniteMessage(Number.isFinite(l) ? r : l) };
+            }
+            const eq = Math.abs(l - r) <= 1e-9 * Math.max(1, Math.abs(l));
+            return { kind: 'value', value: tidy(l), text: `${formatNumber(l)}（${eq ? '等しい' : '等しくない'}）` };
+          }
+          const result = solve((x) => evalTree(left, x) - evalTree(right, x));
+          if (result.kind === 'any') return { kind: 'solution', text: 'Xはどんな値でも成り立ちます' };
+          if (result.kind === 'none') return { kind: 'solution', text: '解はありません' };
+          if (result.kind === 'notfound') return { kind: 'solution', text: '解が見つかりませんでした' };
+          return { kind: 'solution', roots: result.roots, text: `X = ${result.roots.map(formatNumber).join(', ')}` };
+        } catch (e) {
+          if (e.message === 'incomplete') return { kind: 'incomplete' };
+          return { kind: 'error', text: e.message };
+        }
+      }
+
+      const OPERATORS = ['+', '−', '×', '÷', '^'];
+
+      function appendKey(expr, key) {
+        const last = expr.slice(-1);
+        if (OPERATORS.includes(key) && OPERATORS.includes(last)) {
+          return expr.slice(0, -1) + key;
+        }
+        if (key === '.' && (!last || OPERATORS.includes(last) || last === '(' || last === '=')) {
+          return `${expr}0.`;
+        }
+        return expr + key;
+      }
+
+      function appendValue(expr, value) {
+        const plain = typeof value === 'string' ? value : toPlain(value);
+        if (!plain) return expr;
+        return /[0-9.)X]$/.test(expr) ? `${expr}×${plain}` : expr + plain;
+      }
+
+      // ---------- App State ----------
+      const prefs = loadJSON(STORAGE_PREFS, { side: 'left', historyVisible: true });
+      let expr = '';
+      let history = loadJSON(STORAGE_HISTORY, []);
+      if (!Array.isArray(history)) history = [];
+      let historySide = prefs.side === 'right' ? 'right' : 'left';
+      let historyVisible = prefs.historyVisible !== false;
+      let drawerOpen = false;
+      let currentLayoutMode = 'compact';
+
+      // ---------- DOM Refs ----------
+      const appEl = document.getElementById('app');
+      const exprWrapEl = document.getElementById('expr-wrap');
+      const exprTextEl = document.getElementById('expr-text');
+      const resultTextEl = document.getElementById('result-text');
+      const copyBtnEl = document.getElementById('btn-copy');
+      const keypadEl = document.getElementById('keypad');
+      const historyListEl = document.getElementById('history-list');
+      const historyCountEl = document.getElementById('history-count');
+      const btnHistoryEl = document.getElementById('btn-history');
+      const btnSwapEl = document.getElementById('btn-swap');
+      const btnClearHistoryEl = document.getElementById('btn-clear-history');
+      const btnCloseDrawerEl = document.getElementById('btn-close-drawer');
+      const drawerBackdropEl = document.getElementById('drawer-backdrop');
+      const modePillTextEl = document.getElementById('mode-pill-text');
+      const toastEl = document.getElementById('toast');
+
+      let toastTimer = null;
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add('is-visible');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove('is-visible'), 1600);
+      }
+
+      // ---------- Build Keypad ----------
+      const KEYS = [
+        { k: '(', cls: 'is-fn', label: '左かっこ' },
+        { k: ')', cls: 'is-fn', label: '右かっこ' },
+        { k: 'C', cls: 'is-fn', label: 'クリア' },
+        { k: '⌫', cls: 'is-fn', label: '1文字消す', icon: 'backspace' },
+
+        { k: '7', cls: '', label: '7' },
+        { k: '8', cls: '', label: '8' },
+        { k: '9', cls: '', label: '9' },
+        { k: '÷', cls: 'is-op', label: 'わる' },
+
+        { k: '4', cls: '', label: '4' },
+        { k: '5', cls: '', label: '5' },
+        { k: '6', cls: '', label: '6' },
+        { k: '×', cls: 'is-op', label: 'かける' },
+
+        { k: '1', cls: '', label: '1' },
+        { k: '2', cls: '', label: '2' },
+        { k: '3', cls: '', label: '3' },
+        { k: '−', cls: 'is-op', label: 'ひく' },
+
+        { k: '00', cls: '', label: '00' },
+        { k: '0', cls: '', label: '0' },
+        { k: 'X', cls: 'is-x', label: '変数X' },
+        { k: '+', cls: 'is-op', label: 'たす' },
+
+        { k: '^', cls: 'is-fn', label: '累乗' },
+        { k: '.', cls: '', label: '小数点' },
+        { k: '=', cls: 'is-eq', label: 'イコール' },
+      ];
+
+      const keyButtonMap = new Map();
+
+      function buildKeypad() {
+        keypadEl.replaceChildren();
+        for (const item of KEYS) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `key${item.cls ? ' ' + item.cls : ''}`;
+          btn.dataset.key = item.k;
+          btn.setAttribute('aria-label', item.label);
+          if (item.icon === 'backspace') {
+            btn.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"></path><line x1="18" y1="9" x2="12" y2="15"></line><line x1="12" y1="9" x2="18" y2="15"></line></svg>`;
+          } else {
+            btn.textContent = item.k;
+          }
+          btn.addEventListener('click', () => press(item.k));
+          keypadEl.appendChild(btn);
+          keyButtonMap.set(item.k, btn);
+        }
+      }
+
+      // ---------- Responsive Layout Classification ----------
+      function computeLayoutMode() {
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        const isLandscape = w > h;
+        const hasTwoSegments =
+          typeof window.matchMedia === 'function' &&
+          window.matchMedia('(horizontal-viewport-segments: 2)').matches;
+
+        // Book mode or unfolded landscape / iPad landscape / desktop wide
+        if (hasTwoSegments || (isLandscape && w >= 720 && h >= 500)) {
+          return 'split-land';
+        }
+        // Compact landscape (low vertical height)
+        if (isLandscape && h < 500) {
+          return 'compact-land';
+        }
+        // Tall wide portrait
+        if (!isLandscape && w >= 580 && h >= 720) {
+          return 'stack-port';
+        }
+        // Compact / narrow / split view
+        return 'compact';
+      }
+
+      function applyLayoutMode() {
+        const nextMode = computeLayoutMode();
+        const prevMode = currentLayoutMode;
+        currentLayoutMode = nextMode;
+
+        appEl.dataset.layout = nextMode;
+        appEl.dataset.side = historySide;
+        appEl.dataset.historyVisible = String(historyVisible);
+
+        if (nextMode !== 'compact' && nextMode !== 'compact-land') {
+          drawerOpen = false;
+        }
+        appEl.dataset.drawer = drawerOpen ? 'open' : 'closed';
+
+        // Reflect active state on history toggle button
+        const isHistShown =
+          nextMode === 'compact' || nextMode === 'compact-land' ? drawerOpen : historyVisible;
+        btnHistoryEl.classList.toggle('is-active', isHistShown);
+
+        if (prevMode !== nextMode && nextMode === 'stack-port') {
+          requestAnimationFrame(() => {
+            historyListEl.scrollTop = historyListEl.scrollHeight;
+          });
+        }
+      }
+
+      // ---------- History Rendering ----------
+      function formatTime(ts) {
+        try {
+          const d = new Date(ts);
+          const hh = String(d.getHours()).padStart(2, '0');
+          const mm = String(d.getMinutes()).padStart(2, '0');
+          return `${hh}:${mm}`;
+        } catch (e) {
+          return '';
+        }
+      }
+
+      function renderHistory() {
+        historyCountEl.textContent = `${history.length}件`;
+        btnClearHistoryEl.disabled = history.length === 0;
+        historyListEl.replaceChildren();
+
+        if (history.length === 0) {
+          const empty = document.createElement('div');
+          empty.className = 'history-empty';
+          empty.innerHTML = `
+            <div class="history-empty-title">計算履歴はまだありません</div>
+            <div class="history-empty-tips">
+              <code>=</code> で確定した計算がここに残ります。<br />
+              <code>3X+5=20</code> のように <code>X</code> と <code>=</code> を使うと方程式を解けます。
+            </div>
+          `;
+          historyListEl.appendChild(empty);
+          return;
+        }
+
+        // In stacked-portrait, oldest at top & newest at bottom (natural flow into display);
+        // In side-pane / drawer, newest at top for quick scanning.
+        const items = currentLayoutMode === 'stack-port' ? [...history] : [...history].reverse();
+
+        for (const entry of items) {
+          const card = document.createElement('div');
+          card.className = 'history-item';
+
+          const mainBtn = document.createElement('button');
+          mainBtn.type = 'button';
+          mainBtn.className = 'history-item-main';
+          mainBtn.title = entry.value !== null && entry.value !== undefined ? 'タップして答えを入力に使う' : '式を入力に戻す';
+
+          const exprSpan = document.createElement('span');
+          exprSpan.className = 'history-item-expr';
+          exprSpan.textContent = entry.expr;
+
+          const resSpan = document.createElement('span');
+          resSpan.className = `history-item-res${entry.isSolution ? ' is-solution' : ''}`;
+          resSpan.textContent = entry.result;
+
+          mainBtn.append(exprSpan, resSpan);
+          mainBtn.addEventListener('click', () => {
+            if (entry.value !== null && entry.value !== undefined) {
+              setExpr(appendValue(expr, entry.value));
+              showToast('値を入力に追加しました');
+            } else {
+              setExpr(entry.expr);
+            }
+            if (drawerOpen) {
+              drawerOpen = false;
+              applyLayoutMode();
+            }
+          });
+
+          const footer = document.createElement('div');
+          footer.className = 'history-item-footer';
+
+          const timeEl = document.createElement('span');
+          timeEl.className = 'history-item-time';
+          timeEl.textContent = formatTime(entry.ts);
+
+          const btns = document.createElement('div');
+          btns.className = 'history-item-btns';
+
+          const reuseBtn = document.createElement('button');
+          reuseBtn.type = 'button';
+          reuseBtn.className = 'mini-btn';
+          reuseBtn.textContent = '式を編集';
+          reuseBtn.addEventListener('click', () => {
+            setExpr(entry.expr);
+            if (drawerOpen) {
+              drawerOpen = false;
+              applyLayoutMode();
+            }
+          });
+
+          btns.appendChild(reuseBtn);
+
+          if (entry.value !== null && entry.value !== undefined) {
+            const useValBtn = document.createElement('button');
+            useValBtn.type = 'button';
+            useValBtn.className = 'mini-btn is-accent';
+            useValBtn.textContent = '値を使う';
+            useValBtn.addEventListener('click', () => {
+              setExpr(appendValue(expr, entry.value));
+              showToast('値を入力に追加しました');
+              if (drawerOpen) {
+                drawerOpen = false;
+                applyLayoutMode();
+              }
+            });
+            btns.appendChild(useValBtn);
+          }
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'mini-btn';
+          delBtn.textContent = '削除';
+          delBtn.addEventListener('click', () => {
+            history = history.filter((h) => h.id !== entry.id);
+            saveJSON(STORAGE_HISTORY, history);
+            renderHistory();
+          });
+          btns.appendChild(delBtn);
+
+          footer.append(timeEl, btns);
+          card.append(mainBtn, footer);
+          historyListEl.appendChild(card);
+        }
+
+        if (currentLayoutMode === 'stack-port') {
+          requestAnimationFrame(() => {
+            historyListEl.scrollTop = historyListEl.scrollHeight;
+          });
+        }
+      }
+
+      function addHistory(entry) {
+        history.push({
+          id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          ts: Date.now(),
+          ...entry,
+        });
+        if (history.length > MAX_HISTORY) {
+          history = history.slice(-MAX_HISTORY);
+        }
+        saveJSON(STORAGE_HISTORY, history);
+        renderHistory();
+      }
+
+      // ---------- Display & Calculation ----------
+      let lastCopyableText = '';
+
+      function renderDisplay() {
+        const displayStr = expr || '0';
+        exprTextEl.textContent = displayStr;
+        exprTextEl.classList.toggle('is-placeholder', !expr);
+        exprTextEl.classList.toggle('is-long', displayStr.length >= 12 && displayStr.length < 20);
+        exprTextEl.classList.toggle('is-very-long', displayStr.length >= 20);
+
+        // Update C / AC label dynamically like iOS Calculator
+        const cBtn = keyButtonMap.get('C');
+        if (cBtn) cBtn.textContent = expr ? 'C' : 'AC';
+
+        const r = calculate(expr);
+        resultTextEl.className = 'result-text';
+        lastCopyableText = '';
+
+        if (r.kind === 'value') {
+          resultTextEl.textContent = `= ${r.text}`;
+          lastCopyableText = toPlain(r.value).replace('−', '-');
+        } else if (r.kind === 'solution') {
+          resultTextEl.textContent = r.text;
+          resultTextEl.classList.add('is-solution');
+          lastCopyableText = r.roots && r.roots.length === 1 ? toPlain(r.roots[0]).replace('−', '-') : r.text;
+        } else if (r.kind === 'error') {
+          resultTextEl.textContent = r.text;
+          resultTextEl.classList.add('is-error');
+        } else if (r.kind === 'incomplete' && r.text) {
+          resultTextEl.textContent = r.text;
+        } else {
+          resultTextEl.textContent = '';
+        }
+
+        copyBtnEl.hidden = !lastCopyableText;
+
+        // Mode indicator pill
+        const hasX = normalize(expr).includes('X');
+        modePillTextEl.textContent = hasX ? '方程式モード' : 'Xと=で方程式';
+
+        exprWrapEl.scrollLeft = exprWrapEl.scrollWidth;
+      }
+
+      function setExpr(nextExpr) {
+        expr = nextExpr;
+        renderDisplay();
+      }
+
+      function press(key) {
+        if (key === 'C') {
+          setExpr('');
+          return;
+        }
+        if (key === '⌫') {
+          setExpr(expr.slice(0, -1));
+          return;
+        }
+        if (key === '=') {
+          const hasX = normalize(expr).includes('X');
+          if (hasX) {
+            if (!expr.includes('=')) {
+              setExpr(`${expr}=`);
+              return;
+            }
+            const r = calculate(expr);
+            if (r.kind !== 'solution') return;
+            const single = r.roots && r.roots.length === 1 ? r.roots[0] : null;
+            addHistory({ expr, result: r.text, value: single, isSolution: true });
+            if (single !== null) setExpr(toPlain(single));
+            else renderDisplay();
+            return;
+          }
+          if (expr.includes('=')) return;
+          const r = calculate(expr);
+          if (r.kind === 'value') {
+            if (!/^-?[0-9.]+$/.test(normalize(expr))) {
+              addHistory({ expr, result: `= ${r.text}`, value: r.value, isSolution: false });
+            }
+            setExpr(toPlain(r.value));
+          } else {
+            renderDisplay();
+          }
+          return;
+        }
+        setExpr(appendKey(expr, key));
+      }
+
+      // ---------- Clipboard Copy ----------
+      async function copyResult() {
+        if (!lastCopyableText) return;
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(lastCopyableText);
+          } else {
+            throw new Error('fallback');
+          }
+        } catch (e) {
+          const ta = document.createElement('textarea');
+          ta.value = lastCopyableText;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          try { document.execCommand('copy'); } catch (err) {}
+          ta.remove();
+        }
+        showToast(`コピーしました: ${lastCopyableText}`);
+      }
+
+      // ---------- Events ----------
+      btnHistoryEl.addEventListener('click', () => {
+        if (currentLayoutMode === 'compact' || currentLayoutMode === 'compact-land') {
+          drawerOpen = !drawerOpen;
+        } else {
+          historyVisible = !historyVisible;
+          saveJSON(STORAGE_PREFS, { side: historySide, historyVisible });
+        }
+        applyLayoutMode();
+        renderHistory();
+      });
+
+      btnSwapEl.addEventListener('click', () => {
+        historySide = historySide === 'left' ? 'right' : 'left';
+        saveJSON(STORAGE_PREFS, { side: historySide, historyVisible });
+        applyLayoutMode();
+        showToast(historySide === 'left' ? '履歴を左側・電卓を右側にしました' : '電卓を左側・履歴を右側にしました');
+      });
+
+      btnClearHistoryEl.addEventListener('click', () => {
+        history = [];
+        saveJSON(STORAGE_HISTORY, history);
+        renderHistory();
+        showToast('履歴を消去しました');
+      });
+
+      btnCloseDrawerEl.addEventListener('click', () => {
+        drawerOpen = false;
+        applyLayoutMode();
+      });
+
+      drawerBackdropEl.addEventListener('click', () => {
+        drawerOpen = false;
+        applyLayoutMode();
+      });
+
+      copyBtnEl.addEventListener('click', copyResult);
+
+      const KEYBOARD = {
+        '*': '×',
+        '/': '÷',
+        '-': '−',
+        '+': '+',
+        '(': '(',
+        ')': ')',
+        '.': '.',
+        x: 'X',
+        X: 'X',
+        '^': '^',
+        '=': '=',
+        Enter: '=',
+        Backspace: '⌫',
+        Delete: 'C',
+      };
+
+      document.addEventListener('keydown', (e) => {
+        if (e.metaKey || e.ctrlKey || e.altKey) return;
+        if (e.key === 'Escape') {
+          if (drawerOpen) {
+            e.preventDefault();
+            drawerOpen = false;
+            applyLayoutMode();
+          } else if (expr) {
+            e.preventDefault();
+            setExpr('');
+          }
+          return;
+        }
+        const mapped = /^[0-9]$/.test(e.key) ? e.key : KEYBOARD[e.key];
+        if (!mapped) return;
+        e.preventDefault();
+        const btn = keyButtonMap.get(mapped);
+        if (btn) {
+          btn.classList.add('is-pressed');
+          setTimeout(() => btn.classList.remove('is-pressed'), 110);
+        }
+        press(mapped);
+      });
+
+      let resizeRaf = null;
+      function handleResize() {
+        if (resizeRaf) cancelAnimationFrame(resizeRaf);
+        resizeRaf = requestAnimationFrame(() => {
+          const prev = currentLayoutMode;
+          applyLayoutMode();
+          if (prev !== currentLayoutMode) renderHistory();
+        });
+      }
+
+      window.addEventListener('resize', handleResize);
+      window.addEventListener('orientationchange', handleResize);
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', handleResize);
+      }
+
+      // ---------- Init ----------
+      buildKeypad();
+      applyLayoutMode();
+      renderDisplay();
+      renderHistory();
+    })();
+  </script>
+</body>
+</html>
