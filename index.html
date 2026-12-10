@@ -7,6 +7,9 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="電卓" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
   <title>電卓</title>
   <style>
     :root {
@@ -177,23 +180,23 @@
 
     /* Display Area */
     .display {
-      flex: 1 1 auto;
-      min-height: 82px;
+      flex: 0 0 auto;
+      margin-top: auto;
       display: flex;
       flex-direction: column;
       justify-content: flex-end;
       align-items: flex-end;
-      padding: 8px 6px 14px;
+      padding: 8px 6px 12px;
       gap: 4px;
-      overflow: hidden;
     }
 
     .expr-wrap {
       width: 100%;
       overflow-x: auto;
-      overflow-y: hidden;
+      overflow-y: visible;
       text-align: right;
       scrollbar-width: none;
+      padding: 2px 0;
     }
 
     .expr-wrap::-webkit-scrollbar {
@@ -202,9 +205,9 @@
 
     .expr-text {
       display: inline-block;
-      font-size: clamp(32px, 8.5vw, 58px);
+      font-size: clamp(30px, 6.4vw, 52px);
       font-weight: 300;
-      line-height: 1.12;
+      line-height: 1.2;
       letter-spacing: -0.02em;
       color: var(--text);
       white-space: nowrap;
@@ -217,11 +220,11 @@
     }
 
     .expr-text.is-long {
-      font-size: clamp(24px, 5.6vw, 40px);
+      font-size: clamp(24px, 4.8vw, 40px);
     }
 
     .expr-text.is-very-long {
-      font-size: clamp(19px, 4.2vw, 30px);
+      font-size: clamp(19px, 3.6vw, 29px);
     }
 
     .result-row {
@@ -296,8 +299,9 @@
       grid-template-rows: repeat(6, minmax(0, 1fr));
       gap: var(--key-gap);
       width: 100%;
-      flex: 0 0 auto;
-      height: min(64dvh, 456px);
+      flex: 1 1 auto;
+      min-height: 0;
+      max-height: 444px;
     }
 
     .key {
@@ -317,7 +321,7 @@
       box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09);
       transition: background 0.1s ease, transform 0.08s ease;
       padding: 0;
-      min-height: 44px;
+      min-height: 0;
       touch-action: manipulation;
     }
 
@@ -684,24 +688,22 @@
     }
 
     .app[data-layout="compact-land"] .display {
-      min-height: 54px;
       padding: 2px 6px 8px;
     }
 
     .app[data-layout="compact-land"] .expr-text {
-      font-size: clamp(24px, 5.5vh, 38px);
+      font-size: clamp(22px, 5.5vh, 36px);
     }
 
     .app[data-layout="compact-land"] .result-text {
-      font-size: 15px;
+      font-size: 14px;
     }
 
     .app[data-layout="compact-land"] .keypad {
-      height: min(67dvh, 310px);
+      max-height: 290px;
     }
 
     .app[data-layout="compact-land"] .key {
-      min-height: 36px;
       font-size: clamp(16px, 4vh, 22px);
     }
 
@@ -771,7 +773,7 @@
     }
 
     .app[data-layout="split-land"] .keypad {
-      height: min(68dvh, 480px);
+      max-height: 444px;
     }
 
     .app[data-layout="split-land"] #btn-close-drawer {
@@ -814,10 +816,10 @@
 
     .app[data-layout="stack-port"] .history-pane {
       display: flex;
-      flex: 0 1 31%;
-      min-height: 150px;
-      max-height: 36dvh;
-      margin: 0 var(--pad-x) 8px;
+      flex: 0 1 28%;
+      min-height: 120px;
+      max-height: 30dvh;
+      margin: 0 var(--pad-x) 10px;
       border: 1px solid var(--border);
       border-radius: 18px;
       overflow: hidden;
@@ -829,19 +831,19 @@
 
     .app[data-layout="stack-port"] .calc-pane {
       flex: 1 1 auto;
+      min-height: 0;
     }
 
     .app[data-layout="stack-port"] .display {
-      min-height: 76px;
       padding: 6px 6px 12px;
     }
 
     .app[data-layout="stack-port"] .keypad {
-      height: min(50dvh, 470px);
+      max-height: 444px;
     }
 
     .app[data-layout="stack-port"][data-history-visible="false"] .keypad {
-      height: min(64dvh, 520px);
+      max-height: 500px;
     }
 
     .app[data-layout="stack-port"] #btn-swap,
